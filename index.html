@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KopdesAI v3 — Asisten Koperasi Desa</title>
+<style>
+:root{--hijau:#17603a;--hijau2:#0f4a2c;--merah:#b3261e;--kuning:#b26a00;--bg:#f2f5f1;--kartu:#fff;--teks:#17251b;--redup:#5b6b60;--garis:#d8e2da}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:var(--bg);color:var(--teks)}
+header{background:linear-gradient(135deg,var(--hijau),var(--hijau2));color:#fff;padding:22px 18px}
+header h1{margin:0;font-size:30px}header p{margin:6px 0 0;opacity:.92;max-width:760px}
+.badge{display:inline-block;background:#ffffff2b;border:1px solid #ffffff55;border-radius:999px;padding:2px 10px;font-size:12px;margin-top:10px}
+main{max-width:920px;margin:auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.card{background:var(--kartu);border-radius:16px;padding:16px;box-shadow:0 2px 10px #0001;margin-bottom:12px;border:1px solid var(--garis)}
+.card h2{margin:0 0 10px;font-size:19px}
+.big{font-size:34px;font-weight:800;line-height:1.1}.warn{color:var(--merah);font-weight:700}.ok{color:var(--hijau);font-weight:700}.mid{color:var(--kuning);font-weight:700}
+.banner{background:var(--merah);color:#fff;border-radius:16px;padding:14px 16px;font-weight:800;font-size:20px;text-align:center;margin-bottom:12px;display:none}
+button{background:var(--hijau);color:#fff;border:0;border-radius:11px;padding:12px 16px;font-weight:700;cursor:pointer;margin:4px 4px 4px 0;font:inherit}
+button:hover{background:var(--hijau2)}button.alt{background:#e8f2eb;color:var(--hijau)}button.alt:hover{background:#d7e9dc}
+button:disabled{background:#9db3a4;cursor:not-allowed}
+textarea,input,select{border-radius:11px;padding:10px;border:1px solid #c9d4cb;font:inherit;background:#fff}
+textarea{width:100%;min-height:150px}li{margin:6px 0}small{color:var(--redup)}
+label{display:block;margin:8px 0 4px;font-weight:600}
+img#fotoPreview{max-width:100%;border-radius:12px;display:none;margin-top:10px}
+.bar{height:12px;background:#e3ece4;border-radius:999px;overflow:hidden;margin-top:8px}.bar>i{display:block;height:100%;background:var(--hijau);width:0;transition:width .3s}
+.pesan{border-radius:11px;padding:10px 12px;margin-top:10px;display:none;font-weight:600}
+.pesan.tolak{background:#fdecea;color:var(--merah);border:1px solid #f3c2bf;display:block}
+.pesan.sukses{background:#e8f2eb;color:var(--hijau2);border:1px solid #bcd8c5;display:block}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:150px}
+.cek label{font-weight:500;margin:10px 0}.cek input{width:18px;height:18px;vertical-align:-3px}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--garis);text-align:left}
+td.kanan,th.kanan{text-align:right}
+</style></head><body>
+<header>
+<h1>🌾 KopdesAI</h1>
+<p>Asisten harian koperasi desa: catat penjualan, stok bergerak sendiri, aturan subsidi dijaga otomatis, tutup kas dan laporan selesai dalam hitungan menit.</p>
+<span class="badge">Prototipe v3 · Fireworks Ultra-fast Buildathon · data demo, tanpa data pribadi warga</span>
+</header>
+<main>
+<div class="banner" id="gasHabis">⛽ GAS HABIS — menunggu dropping agen</div>
+
+<div class="grid">
+<div class="card"><small>Stok Beras SPHP 5 kg</small><div class="big" id="sphp">120</div><small>pack · Rp59.000/pack</small><div id="sphpWarn" class="ok">Stok aman</div></div>
+<div class="card"><small>Stok LPG 3 kg isi</small><div class="big" id="lpg">0</div><small>tabung · Rp16.000/tabung</small><div id="lpgWarn" class="warn">⚠️ Habis — agen menunggu pembayaran Agrinas</div></div>
+<div class="card"><small>Omzet sesi ini</small><div class="big" id="omzet">Rp0</div><small id="trx">0 transaksi</small>
+<div class="bar"><i id="targetBar"></i></div><small id="targetTeks">Target harian Rp400.000</small></div>
+</div>
+
+<div class="card"><h2>🛒 Catat penjualan</h2>
+<div class="row">
+<div><label for="pembeli">Nama pembeli (demo)</label>
+<input id="pembeli" list="namaDemo" placeholder="mis. Bu Sari" style="width:100%">
+<datalist id="namaDemo"><option value="Bu Sari"></option><option value="Pak Budi"></option><option value="Bu Ani"></option><option value="Pak Joko"></option></datalist></div>
+</div>
+<button id="btnSphp" onclick="jualUI('SPHP')">+ Jual 1 SPHP</button>
+<button id="btnLpg" onclick="jualUI('LPG')">+ Jual 1 LPG</button>
+<button class="alt" onclick="droppingUI()">Dropping LPG masuk (+40)</button>
+<button class="alt" id="btnUndo" onclick="undoUI()">↩️ Batalkan transaksi terakhir</button>
+<button class="alt" onclick="resetDemo()">Ulangi demo</button>
+<div class="pesan" id="pesanJual"></div>
+<p><small>Penjaga aturan subsidi aktif: SPHP maks 1 pack/pembeli/hari tanpa NIK · LPG maks 1 tabung/pembeli/minggu (jarak ≥6 hari), fotokopi KK hanya untuk LPG · input MAP 07.00–18.00. Coba jual SPHP dua kali ke nama yang sama — penjualan kedua ditolak otomatis.</small></p>
+<ul id="log"></ul>
+</div>
+
+<div class="card"><h2>📸 Foto struk → catatan otomatis</h2>
+<p><small>Ambil/unggah foto struk POS, lalu tekan <strong>Baca struk dengan Nexus</strong> — Fireworks Nexus (model vision glm-5p3-flash) membaca foto dan mengisi kolom di bawah. API key ditempel sekali di kolom kunci (tersimpan hanya di browser ini, tidak ikut berkas). Bila baca gagal, kolom tetap bisa diisi manual; tombol simulasi hanya contoh alur untuk demo tanpa internet, diberi label jelas.</small></p>
+<input type="file" id="fotoInput" accept="image/*" capture="environment" onchange="lihatFoto(event)">
+<img id="fotoPreview" alt="Foto struk">
+<div class="row">
+<div><label for="nexusKey">API key Fireworks Nexus (fw_…)</label>
+<input id="nexusKey" type="password" placeholder="tempel key dari dasbor Fireworks" style="width:100%" autocomplete="off"></div>
+</div>
+<div class="row">
+<div><label for="strukBarang">Barang terbaca dari struk</label>
+<select id="strukBarang" style="width:100%"><option value="SPHP">Beras SPHP 5 kg</option><option value="LPG">LPG 3 kg</option></select></div>
+<div><label for="strukJumlah">Jumlah</label>
+<input id="strukJumlah" type="number" min="1" value="1" style="width:100%"></div>
+<div><label for="strukPembeli">Pembeli (demo)</label>
+<input id="strukPembeli" placeholder="mis. Pak Budi" style="width:100%"></div>
+</div>
+<button onclick="bacaNexus()" id="btnNexus">🤖 Baca struk dengan Nexus</button>
+<button class="alt" onclick="simulasiBaca()">Simulasi baca (demo tanpa internet)</button>
+<button onclick="catatStrukUI()">Catat dari struk</button>
+<div class="pesan" id="pesanStruk"></div>
+</div>
+
+<div class="card"><h2>🧮 Tutup kas</h2>
+<table>
+<tr><th>Barang</th><th class="kanan">Terjual</th><th class="kanan">Nilai</th><th class="kanan">Stok akhir</th></tr>
+<tr><td>Beras SPHP 5 kg</td><td class="kanan" id="tSphpQty">0</td><td class="kanan" id="tSphpNilai">Rp0</td><td class="kanan" id="tSphpStok">120</td></tr>
+<tr><td>LPG 3 kg</td><td class="kanan" id="tLpgQty">0</td><td class="kanan" id="tLpgNilai">Rp0</td><td class="kanan" id="tLpgStok">0</td></tr>
+<tr><td><strong>Total omzet</strong></td><td></td><td class="kanan"><strong id="tTotal">Rp0</strong></td><td></td></tr>
+</table>
+<div class="row">
+<div><label for="uangTunai">Uang tunai dihitung kasir (Rp)</label>
+<input id="uangTunai" type="number" min="0" placeholder="mis. 268000" style="width:100%" oninput="render()"></div>
+</div>
+<div class="pesan" id="pesanKas"></div>
+</div>
+
+<div class="card cek"><h2>✅ Checklist tutup gerai</h2>
+<label><input type="checkbox" class="cekItem" onchange="render()"> Close shift POS + simpan struknya</label>
+<label><input type="checkbox" class="cekItem" onchange="render()"> Hitung stok akhir SPHP &amp; LPG</label>
+<label><input type="checkbox" class="cekItem" onchange="render()"> MAP LPG hari ini sudah masuk (sebelum 18.00)</label>
+<label><input type="checkbox" class="cekItem" onchange="render()"> Setoran omzet maks H+1 + form settlement</label>
+<label><input type="checkbox" class="cekItem" onchange="render()"> Papan GAS HABIS terpasang bila LPG kosong</label>
+<div class="bar"><i id="cekBar"></i></div><small id="cekTeks">0 dari 5 selesai</small>
+</div>
+
+<div class="card"><h2>📋 Draf laporan WA</h2>
+<textarea id="laporan" readonly></textarea>
+<button onclick="salinLaporan()">Salin laporan</button>
+<div class="pesan" id="pesanSalin"></div>
+</div>
+
+<div class="card"><h2>Berikutnya</h2><ol>
+<li>Builder Intro terkirim 17 Des; pembaca struk Nexus asli tersambung, tinggal tempel API key untuk uji baca sungguhan.</li>
+<li>Stok pembuka SPHP 120 mengikuti tutup gerai Kamis 17 Des; LPG isi 0 adalah skenario demo papan GAS HABIS (dropping asli sudah datang Kamis, jumlah tabung menunggu hitung fisik).</li>
+<li>Video demo + submit final sebelum Senin 21 Des 2026 11.59 WIB (dimajukan panitia 3 jam; target terkirim Minggu 20 Des).</li></ol></div>
+</main>
+<script>
+'use strict';
+/* ===== Inti logika KopdesAI (murni, bisa diuji tanpa browser) ===== */
+const HARGA={SPHP:59000,LPG:16000};
+const TARGET_HARIAN=400000;
+const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
+const kunciNama=n=>(n||'').trim().toLowerCase().replace(/\s+/g,' ');
+
+function keadaanAwal(){
+  return {SPHP:120,LPG:0,omzet:0,trx:0,
+    terjual:{SPHP:0,LPG:0},
+    pembeliHariIni:{},      /* nama -> {SPHP:jumlah} hari ini */
+    pembeliLpg:{},          /* nama -> tanggal ISO terakhir beli LPG */
+    riwayat:[]};
+}
+
+/* Jual n unit barang k ke pembeli. Mengembalikan {ok, alasan?}.
+   todayISO dipakai agar bisa diuji; di browser diisi tanggal hari ini. */
+function jual(s,k,n,pembeli,todayISO){
+  n=Math.max(1,Math.floor(n)||1);
+  const nama=kunciNama(pembeli);
+  if(s[k]<n)return{ok:false,alasan:'Stok '+k+' tidak cukup (sisa '+s[k]+').'};
+  if(k==='SPHP'&&nama){
+    const sudah=(s.pembeliHariIni[nama]||{}).SPHP||0;
+    if(sudah+n>1)return{ok:false,alasan:'Ditolak penjaga subsidi: '+pembeli.trim()+' sudah membeli SPHP hari ini (maks 1 pack/pembeli/hari).'};
+  }
+  if(k==='LPG'&&nama&&s.pembeliLpg[nama]){
+    const selisihHari=Math.floor((Date.parse(todayISO)-Date.parse(s.pembeliLpg[nama]))/86400000);
+    if(selisihHari<6){
+      const boleh=new Date(Date.parse(s.pembeliLpg[nama])+6*86400000);
+      return{ok:false,alasan:'Ditolak penjaga subsidi: '+pembeli.trim()+' terakhir beli LPG '+selisihHari+' hari lalu (maks 1/minggu). Boleh lagi '+boleh.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})+'.'};
+    }
+  }
+  if(k==='LPG'&&n>1)return{ok:false,alasan:'Ditolak penjaga subsidi: LPG maks 1 tabung per transaksi.'};
+  s[k]-=n;s.omzet+=HARGA[k]*n;s.trx++;s.terjual[k]+=n;
+  if(nama){
+    s.pembeliHariIni[nama]=s.pembeliHariIni[nama]||{};
+    s.pembeliHariIni[nama][k]=(s.pembeliHariIni[nama][k]||0)+n;
+    if(k==='LPG')s.pembeliLpg[nama]=todayISO;
+  }
+  s.riwayat.push({jenis:'jual',k,n,pembeli:(pembeli||'').trim(),nilai:HARGA[k]*n});
+  return{ok:true};
+}
+
+function dropping(s,n){
+  n=n||40;s.LPG+=n;
+  s.riwayat.push({jenis:'dropping',k:'LPG',n,nilai:0});
+  return{ok:true};
+}
+
+/* Batalkan entri riwayat terakhir dan pulihkan keadaan persis. */
+function undo(s,todayISO){
+  const e=s.riwayat.pop();
+  if(!e)return{ok:false,alasan:'Belum ada transaksi untuk dibatalkan.'};
+  if(e.jenis==='dropping'){s.LPG-=e.n;return{ok:true,dibatalkan:e};}
+  s[e.k]+=e.n;s.omzet-=e.nilai;s.trx--;s.terjual[e.k]-=e.n;
+  const nama=kunciNama(e.pembeli);
+  if(nama&&s.pembeliHariIni[nama]){
+    s.pembeliHariIni[nama][e.k]-=e.n;
+    if(s.pembeliHariIni[nama][e.k]<=0)delete s.pembeliHariIni[nama][e.k];
+    if(e.k==='LPG'&&s.pembeliLpg[nama]===todayISO)delete s.pembeliLpg[nama];
+  }
+  return{ok:true,dibatalkan:e};
+}
+
+function selisihKas(s,uangTunai){
+  if(uangTunai===''||uangTunai===null||uangTunai===undefined||isNaN(+uangTunai))return null;
+  return +uangTunai-s.omzet;
+}
+
+function laporanWA(s,cekSelesai,cekTotal){
+  let t='Laporan harian KDKMP Taji (demo KopdesAI)\n'
+    +'Omzet: '+rp(s.omzet)+' / '+s.trx+' transaksi\n'
+    +'Terjual: SPHP '+s.terjual.SPHP+' pack, LPG '+s.terjual.LPG+' tabung\n'
+    +'Stok akhir: SPHP '+s.SPHP+' pack, LPG isi '+s.LPG+' tabung';
+  if(s.LPG===0)t+='\nCatatan: LPG habis, agen menunggu pembayaran Agrinas untuk dropping berikutnya.';
+  if(typeof cekSelesai==='number')t+='\nChecklist tutup gerai: '+cekSelesai+'/'+cekTotal+' selesai.';
+  return t;
+}
+
+/* ===== Antarmuka browser ===== */
+let s=keadaanAwal();
+const el=id=>document.getElementById(id);
+const hariIni=()=>new Date().toISOString().slice(0,10);
+const jam=()=>new Date().toLocaleTimeString('id-ID');
+
+function pesan(id,teks,jenis){
+  const p=el(id);p.textContent=teks;p.className='pesan '+jenis;
+}
+function tambahLog(teks){
+  el('log').insertAdjacentHTML('afterbegin','<li>'+jam()+' — '+teks+'</li>');
+}
+function render(){
+  el('sphp').textContent=s.SPHP;el('lpg').textContent=s.LPG;
+  el('omzet').textContent=rp(s.omzet);el('trx').textContent=s.trx+' transaksi';
+  el('gasHabis').style.display=s.LPG===0?'block':'none';
+  el('btnLpg').disabled=s.LPG===0;
+  el('btnSphp').disabled=s.SPHP===0;
+  el('btnUndo').disabled=s.riwayat.length===0;
+  const lw=el('lpgWarn');
+  lw.textContent=s.LPG===0?'⚠️ Habis — agen menunggu pembayaran Agrinas':(s.LPG<=5?'⚠️ Menipis — segera minta dropping agen':'Stok aman');
+  lw.className=s.LPG===0?'warn':(s.LPG<=5?'mid':'ok');
+  const sw=el('sphpWarn');
+  sw.textContent=s.SPHP===0?'⚠️ Habis':(s.SPHP<=10?'⚠️ Menipis — perlu pesan ulang':'Stok aman');
+  sw.className=s.SPHP===0?'warn':(s.SPHP<=10?'mid':'ok');
+  const persen=Math.min(100,Math.round(s.omzet/TARGET_HARIAN*100));
+  el('targetBar').style.width=persen+'%';
+  el('targetTeks').textContent='Target harian '+rp(TARGET_HARIAN)+' · tercapai '+persen+'%';
+  el('tSphpQty').textContent=s.terjual.SPHP;el('tSphpNilai').textContent=rp(s.terjual.SPHP*HARGA.SPHP);el('tSphpStok').textContent=s.SPHP;
+  el('tLpgQty').textContent=s.terjual.LPG;el('tLpgNilai').textContent=rp(s.terjual.LPG*HARGA.LPG);el('tLpgStok').textContent=s.LPG;
+  el('tTotal').textContent=rp(s.omzet);
+  const sel=selisihKas(s,el('uangTunai').value);
+  const pk=el('pesanKas');
+  if(sel===null){pk.className='pesan';pk.textContent='';}
+  else if(sel===0)pesan('pesanKas','✅ Kas cocok persis dengan omzet '+rp(s.omzet)+'.','sukses');
+  else pesan('pesanKas','⚠️ Selisih kas '+rp(sel)+' dari omzet '+rp(s.omzet)+' — periksa struk sebelum tutup.','tolak');
+  const items=document.querySelectorAll('.cekItem');
+  let selesai=0;items.forEach(i=>{if(i.checked)selesai++;});
+  el('cekBar').style.width=(items.length?Math.round(selesai/items.length*100):0)+'%';
+  el('cekTeks').textContent=selesai+' dari '+items.length+' selesai';
+  el('laporan').value=laporanWA(s,selesai,items.length);
+}
+function jualUI(k){
+  const nama=el('pembeli').value;
+  const r=jual(s,k,1,nama,hariIni());
+  if(!r.ok){pesan('pesanJual',r.alasan,'tolak');return;}
+  pesan('pesanJual','✅ Terjual 1 '+k+' ('+rp(HARGA[k])+')'+(nama.trim()?' ke '+nama.trim():'')+'. Stok '+k+' sisa '+s[k]+'.','sukses');
+  tambahLog('1 '+k+' ('+rp(HARGA[k])+')'+(nama.trim()?' · '+nama.trim():'')+' · tombol cepat');
+  render();
+}
+function droppingUI(){
+  dropping(s,40);
+  pesan('pesanJual','✅ Dropping LPG masuk 40 tabung. Stok LPG sekarang '+s.LPG+'.','sukses');
+  tambahLog('Dropping LPG masuk 40 tabung');
+  render();
+}
+function undoUI(){
+  const r=undo(s,hariIni());
+  if(!r.ok){pesan('pesanJual',r.alasan,'tolak');return;}
+  const e=r.dibatalkan;
+  pesan('pesanJual','↩️ Dibatalkan: '+(e.jenis==='dropping'?'dropping LPG '+e.n+' tabung':e.n+' '+e.k+' ('+rp(e.nilai)+')')+'.','sukses');
+  tambahLog('Pembatalan transaksi terakhir');
+  render();
+}
+function catatStrukUI(){
+  const k=el('strukBarang').value,n=Math.max(1,+el('strukJumlah').value||1),nama=el('strukPembeli').value;
+  const r=jual(s,k,n,nama,hariIni());
+  if(!r.ok){pesan('pesanStruk',r.alasan,'tolak');return;}
+  pesan('pesanStruk','✅ Tercatat dari struk: '+n+' '+k+' ('+rp(HARGA[k]*n)+').','sukses');
+  tambahLog(n+' '+k+' ('+rp(HARGA[k]*n)+')'+(nama.trim()?' · '+nama.trim():'')+' · foto struk');
+  render();
+}
+/* ===== Pembaca struk asli: Fireworks Nexus (vision) =====
+   Endpoint resmi: POST https://api.fireworks.ai/inference/v1/chat/completions
+   (OpenAI-compatible, Authorization: Bearer fw_...). Model vision yang
+   didukung Nexus: glm-5p3-flash. Key hanya dari kolom isian kasir dan
+   localStorage browser ini — tidak pernah tertulis di berkas ini. */
+const NEXUS_URL='https://api.fireworks.ai/inference/v1/chat/completions';
+const NEXUS_MODEL='glm-5p3-flash';
+const PROMPT_STRUK='Baca foto struk penjualan koperasi ini. Balas HANYA JSON tanpa teks lain, bentuk persis: {"barang":"SPHP"|"LPG"|null,"jumlah":angka,"total":angka rupiah atau null,"pembeli":nama atau null}. Barang SPHP = beras SPHP 5 kg harga Rp59.000/pack. Barang LPG = gas LPG 3 kg harga Rp16.000/tabung. Bila struk memuat keduanya, pilih baris dengan nilai terbesar. Bila tidak terbaca, barang null.';
+function uraiHasilNexus(teks){
+  /* Murni, bisa diuji tanpa jaringan: ambil JSON pertama dari balasan model. */
+  const m=String(teks||'').match(/\{[\s\S]*\}/);if(!m)return null;
+  let j;try{j=JSON.parse(m[0]);}catch(e){return null;}
+  const barang=(j.barang==='SPHP'||j.barang==='LPG')?j.barang:null;
+  const jumlah=Math.max(1,Math.round(+j.jumlah)||1);
+  const total=(+j.total>0)?Math.round(+j.total):null;
+  const pembeli=(typeof j.pembeli==='string'&&j.pembeli.trim())?j.pembeli.trim():null;
+  return{barang:barang,jumlah:jumlah,total:total,pembeli:pembeli};
+}
+function fileKeDataUrl(f){
+  return new Promise((ok,gagal)=>{const r=new FileReader();
+    r.onload=()=>ok(r.result);r.onerror=()=>gagal(new Error('foto tidak terbaca'));
+    r.readAsDataURL(f);});
+}
+async function bacaNexus(){
+  const key=el('nexusKey').value.trim();
+  const f=el('fotoInput').files[0];
+  if(!key){pesan('pesanStruk','⚠️ Tempel API key Fireworks (fw_…) dulu di kolom kunci, atau isi kolom manual / pakai simulasi demo.','tolak');return;}
+  if(!f){pesan('pesanStruk','⚠️ Unggah foto struk dulu.','tolak');return;}
+  try{localStorage.setItem('kopdesai-nexus-key',key);}catch(e){}
+  el('btnNexus').disabled=true;
+  pesan('pesanStruk','🤖 Nexus sedang membaca foto struk…','sukses');
+  try{
+    const dataUrl=await fileKeDataUrl(f);
+    const resp=await fetch(NEXUS_URL,{method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({model:NEXUS_MODEL,max_tokens:300,temperature:0,
+        messages:[{role:'user',content:[
+          {type:'image_url',image_url:{url:dataUrl}},
+          {type:'text',text:PROMPT_STRUK}]}]})});
+    const data=await resp.json().catch(()=>null);
+    if(!resp.ok){
+      const sebab=(data&&data.error&&data.error.message)||('HTTP '+resp.status);
+      pesan('pesanStruk','⚠️ Nexus menolak: '+sebab+' — periksa key/saldo Nexus, atau isi kolom manual.','tolak');return;}
+    const teks=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
+    const hasil=uraiHasilNexus(teks);
+    if(!hasil||!hasil.barang){
+      pesan('pesanStruk','⚠️ Nexus tidak mengenali barang di struk ini. Isi kolom manual, lalu tekan "Catat dari struk".','tolak');return;}
+    el('strukBarang').value=hasil.barang;el('strukJumlah').value=hasil.jumlah;
+    if(hasil.pembeli&&!el('strukPembeli').value)el('strukPembeli').value=hasil.pembeli;
+    const cocok=hasil.total===HARGA[hasil.barang]*hasil.jumlah;
+    pesan('pesanStruk','🤖 Nexus membaca: '+hasil.jumlah+'× '+hasil.barang+' = '+rp(HARGA[hasil.barang]*hasil.jumlah)
+      +(hasil.total?' (total struk '+rp(hasil.total)+(cocok?', cocok ✓':', TIDAK cocok — periksa dulu')+')':'')
+      +'. Periksa kolomnya, lalu tekan "Catat dari struk".','sukses');
+  }catch(e){
+    pesan('pesanStruk','⚠️ Gagal menghubungi Nexus ('+e.message+'). Periksa internet, atau isi kolom manual.','tolak');
+  }finally{el('btnNexus').disabled=false;}
+}
+function simulasiBaca(){
+  /* Contoh hasil baca untuk demo alur tanpa internet — BUKAN pembaca sungguhan. */
+  el('strukBarang').value='SPHP';el('strukJumlah').value=1;
+  if(!el('strukPembeli').value)el('strukPembeli').value='Pak Budi';
+  pesan('pesanStruk','🤖 Simulasi baca Nexus (demo): terdeteksi 1× Beras SPHP 5 kg = Rp59.000. Periksa kolomnya, lalu tekan "Catat dari struk".','sukses');
+}
+function lihatFoto(e){
+  const f=e.target.files[0];if(!f)return;
+  el('fotoPreview').src=URL.createObjectURL(f);
+  el('fotoPreview').style.display='block';
+  pesan('pesanStruk','Foto struk termuat. Tekan "Baca struk dengan Nexus" untuk membaca sungguhan (perlu API key di kolom kunci), atau "Simulasi baca" untuk contoh alur demo.','sukses');
+}
+function salinLaporan(){
+  const teks=el('laporan').value;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(teks).then(
+      ()=>pesan('pesanSalin','✅ Laporan tersalin — tinggal tempel di WhatsApp.','sukses'),
+      ()=>pesan('pesanSalin','Penyalinan otomatis gagal — salin manual dari kotak di atas.','tolak'));
+  }else pesan('pesanSalin','Penyalinan otomatis tidak tersedia — salin manual dari kotak di atas.','tolak');
+}
+function resetDemo(){
+  s=keadaanAwal();el('log').innerHTML='';el('uangTunai').value='';
+  document.querySelectorAll('.cekItem').forEach(i=>i.checked=false);
+  pesan('pesanJual','Demo diulang dari keadaan awal: SPHP 125 pack, LPG 0 (gas habis).','sukses');
+  render();
+}
+if(typeof document!=='undefined'&&document.getElementById('sphp')){
+  try{const k=localStorage.getItem('kopdesai-nexus-key');if(k)el('nexusKey').value=k;}catch(e){}
+  render();
+}
+</script></body></html>
